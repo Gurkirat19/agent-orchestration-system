@@ -7,7 +7,8 @@ services:
       # Set ADMIN_TOKEN + APP_ENV=production before exposing beyond localhost.
       ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
       APP_ENV: "${APP_ENV:-development}"
-      # OPENAI_API_KEY / ANTHROPIC_API_KEY: pass via shell env, never commit.
+      # GEMINI_API_KEY (primary) / GROQ_API_KEY (fallback): pass via shell env, never commit.
+      # OPENAI_API_KEY / ANTHROPIC_API_KEY: optional extra fallbacks.
     volumes: ["app-data:/app/data"]
     read_only: true
     tmpfs: ["/tmp"]

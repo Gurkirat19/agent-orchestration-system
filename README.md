@@ -4,10 +4,11 @@ A supervisor-led multi-agent system: a **Supervisor** plans each goal and
 delegates to specialist agents — **Researcher, Analyst/Coder, Writer,
 Reviewer** — with real tool use, persistent memory, a human-in-the-loop
 (HITL) escalation gate, per-run token/cost budgets, retries, and a complete
-auditable run trace. It runs fully offline with a deterministic mock LLM
-(no API keys needed); OpenAI/Anthropic plug in via env vars.
+auditable run trace. **Gemini is the primary LLM and Groq the live
+fallback** (env keys); OpenAI/Anthropic are optional extra fallbacks, and
+with no keys it runs fully offline on a deterministic mock LLM.
 
-![stack](https://img.shields.io/badge/Python-FastAPI-ffb02e) ![tests](https://img.shields.io/badge/tests-52%20passing-ff6b4a)
+![stack](https://img.shields.io/badge/Python-FastAPI-ffb02e) ![tests](https://img.shields.io/badge/tests-65%20passing-ff6b4a)
 
 ## Architecture
 
@@ -28,7 +29,7 @@ flowchart TD
     W --> V[Reviewer<br/>groundedness check]
     V --> S
     S -->|completed| M
-    S -.->|optional env keys| LLM[OpenAI / Anthropic<br/>mock LLM by default]
+    S -.->|env keys| LLM[Gemini primary · Groq fallback<br/>OpenAI/Anthropic optional · mock if no keys]
 ```
 
 ### Honest LangGraph note
@@ -87,8 +88,30 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 Docker: `docker compose up --build` (add `--profile prod` for Redis + PostgreSQL).
-Optional real LLM: copy `.env.example` to `.env` and set `OPENAI_API_KEY`
-or `ANTHROPIC_API_KEY`. Optional Celery worker: `pip install celery redis`
+Render: `render.yaml` Blueprint (Docker web service, free plan, Singapore,
+`/health` check) — set `GEMINI_API_KEY` + `GROQ_API_KEY` (and `ADMIN_TOKEN`)
+in the Render dashboard; they are `sync: false`, never committed.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | **Primary LLM** (Gemini). Set in Render dashboard / `.env`. |
+| `GEMINI_MODEL` | Gemini model, default `gemini-2.0-flash`. |
+| `GROQ_API_KEY` | **Fallback LLM** (Groq) — used if Gemini is unset or fails. |
+| `GROQ_MODEL` | Groq model, default `llama-3.3-70b-versatile`. |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | Optional extra fallback (default `gpt-4o-mini`). |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | Optional extra fallback (default `claude-sonnet-4-5`). |
+| `ADMIN_TOKEN` | If set, HITL approve/reject + memory writes require `X-Admin-Token`; if unset, HITL demo mode (open). |
+| `APP_ENV=production` | Disables `/docs` + OpenAPI, enables HSTS (set in `render.yaml`). |
+| `PORT` | Listen port (Render injects it; Dockerfile defaults to 8000). |
+| `MEMORY_DB_PATH` | SQLite memory path (default `data/memory.db`). |
+
+Provider order: Gemini → Groq → OpenAI → Anthropic → deterministic mock.
+A provider failure falls through to the next configured provider, then the
+mock; keys are never logged or returned, and `/health` reports only the
+active provider name (`gemini` / `groq` / … / `mock-deterministic`).
+Optional Celery worker: `pip install celery redis`
 then `celery -A app.celery_app worker --loglevel=info` (importing the module
 never breaks the app when Celery/Redis are absent).
 
@@ -156,13 +179,14 @@ curl -X POST localhost:8000/memory -H 'Content-Type: application/json' \
 ## Tests
 ```bash
 pip install pytest httpx
-pytest -q   # 52 passed
+pytest -q   # 65 passed
 ```
 Coverage: supervisor routing, calculator safety (injection rejected),
 KB search, honest web stub, tool-use traces, memory persistence + TF-IDF
 recall across restarts, HITL pause/approve/edit/reject/low-confidence,
 budget stop, retry recovery, trace completeness, end-to-end run, API lifecycle,
-plus security regressions (below).
+Gemini/Groq request shape + auth + parsing + failure fall-through to the next
+provider/mock with no key leakage, plus security regressions (below).
 
 ## Security hardening
 - **Calculator:** AST whitelist with magnitude/exponent/node/depth caps —
@@ -194,8 +218,10 @@ plus security regressions (below).
   password required from env (no hardcoded credential).
 
 ## Honest limitations
-- Mock LLM composes answers from retrieved evidence — it demonstrates the
-  orchestration, not frontier-model quality. Real providers are env-gated.
+- With no provider keys the mock LLM composes answers from retrieved
+  evidence — it demonstrates the orchestration, not frontier-model quality.
+  Gemini (primary) / Groq (fallback) are env-gated; provider failure falls
+  through to the next provider, then the mock.
 - `web_search` is a labelled stub (returns no fabricated results); wire a
   real provider to enable it. KB is 6 seeded documents.
 - Memory recall is TF-IDF, not embeddings; queue is in-process by default.
@@ -219,7 +245,7 @@ plus security regressions (below).
   approve/edit/reject via API.
 - Shipped a React ops-console frontend built from React Bits components
   (Aurora, SpotlightCard, AnimatedList, ShinyText, ClickSpark) with agent
-  status, live run timeline, memory search and HITL controls; 52 pytest tests covering routing,
+  status, live run timeline, memory search and HITL controls; 65 pytest tests covering routing,
   tools, memory, HITL, budgets, end-to-end runs and security regressions
   (calculator DoS, double-approve race, admin-token auth, XSS-safe rendering,
   rate/body limits); hardened non-root Docker + Compose included.
@@ -232,7 +258,8 @@ plus security regressions (below).
   triggers (risk, confidence, explicit) and edit-on-approve — not just yes/no.
 - **Memory split:** episodic = audit log of what happened; semantic =
   recallable knowledge. TF-IDF first, embeddings when scale demands it.
-- **Failure handling:** bounded retries, budget stops, provider fallback to
-  mock, honest stubs instead of fabricated tool results.
+- **Failure handling:** bounded retries, budget stops, Gemini → Groq →
+  OpenAI/Anthropic → mock provider fall-through, honest stubs instead of
+  fabricated tool results.
 - **Scaling path:** in-process queue → Redis+Celery; SQLite → PostgreSQL;
   TF-IDF → ChromaDB; state machine → LangGraph nodes, same state schema.

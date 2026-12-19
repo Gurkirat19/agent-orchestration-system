@@ -314,8 +314,8 @@ export default function App() {
 
         <footer className="footer">
           Frontend built with React Bits components (Aurora, SpotlightCard, AnimatedList,
-          ShinyText, ClickSpark) — see frontend/ATTRIBUTION.md. Mock LLM by default;
-          real providers via env keys.
+          ShinyText, ClickSpark) — see frontend/ATTRIBUTION.md. LLM: Gemini
+          primary, Groq fallback via env keys; deterministic mock if none set.
         </footer>
       </div>
     </ClickSpark>

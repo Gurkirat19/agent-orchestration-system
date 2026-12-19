@@ -1,0 +1,30 @@
+# Render Blueprint — Agent Orchestration System
+# Secrets are sync:false: set them in the Render dashboard, never in git.
+# GEMINI_API_KEY is the primary LLM; GROQ_API_KEY is the live fallback.
+# OPENAI_API_KEY / ANTHROPIC_API_KEY are optional extra fallbacks.
+# ADMIN_TOKEN: if unset the app runs in HITL demo mode (approve/reject +
+# memory writes open) — set a strong token for a public deployment.
+# APP_ENV=production disables /docs + OpenAPI and enables HSTS.
+services:
+  - type: web
+    name: agent-orchestration-system
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: APP_ENV
+        value: production
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
