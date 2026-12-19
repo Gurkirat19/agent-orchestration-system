@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      MEMORY_DB_PATH: /app/data/memory.db
+      # Set ADMIN_TOKEN + APP_ENV=production before exposing beyond localhost.
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+      APP_ENV: "${APP_ENV:-development}"
+      # OPENAI_API_KEY / ANTHROPIC_API_KEY: pass via shell env, never commit.
+    volumes: ["app-data:/app/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 128
+
+  # Optional production profile:
+  #   POSTGRES_PASSWORD=<strong-secret> docker compose --profile prod up
+  redis:
+    image: redis:7-alpine
+    profiles: ["prod"]
+    ports: ["127.0.0.1:6379:6379"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["prod"]
+    environment:
+      POSTGRES_DB: agents
+      POSTGRES_USER: agents
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD to a strong secret}"
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pg-data:/var/lib/postgresql/data"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  app-data:
+  pg-data:
