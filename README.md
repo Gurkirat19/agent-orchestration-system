@@ -1,5 +1,9 @@
 # Agent Orchestration System
 
+**🚀 Live Demo:** [https://agent-orchestration-system-9rbs.onrender.com](https://agent-orchestration-system-9rbs.onrender.com) · 65 tests passing
+>
+> Free-tier hosting: first load may take ~30–60s to wake. Runs in mock/local mode until the owner adds Gemini/Groq API keys in Render.
+
 A supervisor-led multi-agent system: a **Supervisor** plans each goal and
 delegates to specialist agents — **Researcher, Analyst/Coder, Writer,
 Reviewer** — with real tool use, persistent memory, a human-in-the-loop
